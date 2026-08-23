@@ -7,18 +7,37 @@ import decky  # type: ignore
 
 class Ludusavi:
     bin_path: list[str] = None
-    version: str
+    version: str | None = None
 
     _env: dict[str, str]
 
     def __init__(self, bin_paths: list[str]):
+        self.bin_paths = [tuple(path.split(" ")) for path in bin_paths]
         self._set_env()
-
-        for path in bin_paths:
-            if self._try_initialize(*path.split(" ")):
-                break
+        self._initialize()
 
         decky.logger.info("Using Binary: %s", self.bin_path)
+
+    def _initialize(self) -> bool:
+        for path in self.bin_paths:
+            if self._try_initialize(*path):
+                return True
+
+        return False
+
+    async def ensure_initialized(
+        self, retries: int = 3, retry_delay: float = 2
+    ) -> bool:
+        if self.bin_path:
+            return True
+
+        for _ in range(retries):
+            await asyncio.sleep(retry_delay)
+            self._set_env()
+            if self._initialize():
+                break
+
+        return self.bin_path is not None
 
     async def backup_game_async(self, game_name: str):
         return await self._run_command(
@@ -98,7 +117,7 @@ class Ludusavi:
     async def _run_command(
         self, cmd: list[str], event: str | None = None, api_mode: bool = True
     ):
-        if not self.bin_path:
+        if not await self.ensure_initialized():
             raise Exception("Ludusavi binary not found")
 
         cmd = [*self.bin_path, *cmd]
@@ -163,6 +182,7 @@ class Ludusavi:
             return True
         except FileNotFoundError as e:
             decky.logger.error(e)
+            return False
         except subprocess.CalledProcessError as e:
             decky.logger.error(e)
             decky.logger.error(e.output)

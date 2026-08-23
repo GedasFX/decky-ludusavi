@@ -13,6 +13,7 @@ class Plugin:
     # Check plugin for initialization
     async def get_ludusavi_version(self):
         decky.logger.debug("Executing: get_ludusavi_version()")
+        await self.ludusavi.ensure_initialized()
         return {"bin_path": self.ludusavi.bin_path, "version": self.ludusavi.version}
 
     async def install_ludusavi(self):
