@@ -6,8 +6,8 @@ import decky  # type: ignore
 
 
 class Ludusavi:
-    bin_path: list[str] = None
-    version: str
+    bin_path: list[str] | None = None
+    version: str | None = None
 
     _env: dict[str, str]
 
