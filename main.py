@@ -13,6 +13,11 @@ class Plugin:
     # Check plugin for initialization
     async def get_ludusavi_version(self):
         decky.logger.debug("Executing: get_ludusavi_version()")
+
+        # flatpak can fail while the system is still starting, so the search at load isn't final.
+        if not self.ludusavi.bin_path:
+            self.ludusavi.find_binary()
+
         return {"bin_path": self.ludusavi.bin_path, "version": self.ludusavi.version}
 
     async def install_ludusavi(self):

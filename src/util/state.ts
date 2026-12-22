@@ -64,14 +64,19 @@ class AppState {
     this.setState("auto_backup_toast_enabled", await getConfig("auto_backup_toast_enabled"));
   }
 
-  private async initializeVersion() {
+  private async initializeVersion(retries = 12) {
     const version = await getLudusaviVersion();
 
     if (version.version) {
       this.setState("ludusavi_enabled", true);
       this.setState("ludusavi_version", version.version);
-    } else {
-      this.setState("ludusavi_version", "MISSING");
+      return;
+    }
+
+    this.setState("ludusavi_version", "MISSING");
+
+    if (retries > 0) {
+      setTimeout(() => this.initializeVersion(retries - 1), 5000);
     }
   }
 

@@ -13,8 +13,11 @@ class Ludusavi:
 
     def __init__(self, bin_paths: list[str]):
         self._set_env()
+        self._bin_paths = bin_paths
+        self.find_binary()
 
-        for path in bin_paths:
+    def find_binary(self):
+        for path in self._bin_paths:
             if self._try_initialize(*path.split(" ")):
                 break
 
