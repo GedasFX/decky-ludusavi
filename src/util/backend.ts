@@ -1,7 +1,7 @@
 import { addEventListener, call, removeEventListener } from "@decky/api";
 import { GameInfo, PersistentState, GameNameFindResult } from "./state";
 
-export const getLudusaviVersion = () => call<[], { bin_path?: string; version: string }>("get_ludusavi_version");
+export const getLudusaviVersion = () => call<[], { bin_path?: string; version: string | null }>("get_ludusavi_version");
 export const installLudusavi = () =>
   asyncHandler<{ errors?: { pluginError: string } }>(() => call("install_ludusavi"), "install_ludusavi_complete");
 

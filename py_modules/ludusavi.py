@@ -164,7 +164,7 @@ class Ludusavi:
             self.version = output
 
             return True
-        except FileNotFoundError as e:
+        except OSError as e:
             decky.logger.error(e)
         except subprocess.CalledProcessError as e:
             decky.logger.error(e)
