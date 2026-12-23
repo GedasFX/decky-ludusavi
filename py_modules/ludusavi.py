@@ -156,6 +156,7 @@ class Ludusavi:
                 env=self._env,
                 stderr=subprocess.STDOUT,
                 text=True,
+                timeout=10,
             )
 
             decky.logger.debug("Command Output: %s", output)
@@ -164,8 +165,9 @@ class Ludusavi:
             self.version = output
 
             return True
-        except OSError as e:
+        except (OSError, subprocess.TimeoutExpired) as e:
             decky.logger.error(e)
+            return False
         except subprocess.CalledProcessError as e:
             decky.logger.error(e)
             decky.logger.error(e.output)
@@ -198,7 +200,15 @@ class Ludusavi:
                 )
                 return
 
-            self.__init__(["flatpak run com.github.mtkennerly.ludusavi"])
+            await asyncio.to_thread(self.find_binary)
+
+            if not self.bin_path:
+                await decky.emit(
+                    "install_ludusavi_complete",
+                    {"errors": {"pluginError": "Ludusavi was installed, but it won't start. Check the plugin logs."}},
+                )
+                return
+
             await decky.emit("install_ludusavi_complete", {"result": "ok"})
         except Exception as e:
             decky.logger.error(e)
