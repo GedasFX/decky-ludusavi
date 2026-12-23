@@ -110,7 +110,12 @@ class Plugin:
     # Asyncio-compatible long-running code, executed in a task when the plugin is loaded
     async def _main(self):
         self.ludusavi = Ludusavi(
-            ["flatpak run com.github.mtkennerly.ludusavi", "ludusavi", "ludusavi.exe"]
+            [
+                "flatpak run com.github.mtkennerly.ludusavi",
+                "ludusavi",
+                f"{decky.DECKY_USER_HOME}/.local/bin/ludusavi",
+                "ludusavi.exe",
+            ]
         )
 
     # Function called first during the unload process, utilize this to handle your plugin being removed
