@@ -47,7 +47,7 @@ export const getNormalizedGameName = (gameName: string) =>
   call<[string], GameNameFindResult>("get_normalized_game_name", gameName);
 
 export const updateManifest = () =>
-  asyncHandler<void>(() => call<[], void>("update_manifest"), "update_manifest_complete");
+  asyncHandler<{ errors?: { pluginError: string } }>(() => call("update_manifest"), "update_manifest_complete");
 
 export const log = (message: string, level: "debug" | "info" | "warn" | "error" = "info") =>
   call<[string, "info" | "warn" | "error" | "debug"], void>("log", message, level);

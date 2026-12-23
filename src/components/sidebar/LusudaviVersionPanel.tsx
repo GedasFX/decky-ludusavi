@@ -49,7 +49,12 @@ const ManifestUpdateButton = () => {
       onClick={() => {
         setUpdating(true);
         updateManifest()
-          .then(() => {
+          .then((result) => {
+            if (result.errors) {
+              toaster.toast({ title: "⛔ Ludusavi: Manifest Update Failed", body: "Check Plugin Logs for details." });
+              return;
+            }
+
             toaster.toast({
               title: "Decky Ludusavi",
               body: `Ludusavi Manifest updated successfully. Restarting plugin...`,
