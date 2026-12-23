@@ -2,10 +2,12 @@ import { DialogButton, Field, Focusable, PanelSection, PanelSectionRow } from "@
 import { toaster } from "@decky/api";
 import { FC, useCallback, useEffect, useRef, useState } from "react";
 import { FaMinus, FaPlus } from "react-icons/fa";
-import { getLudusaviConfig, log, setLudusaviRetention } from "../../util/backend";
+import { getAllBackups, getLudusaviConfig, log, setLudusaviRetention } from "../../util/backend";
+import { exceedsRetention } from "../../util/retention";
 
 const SAVE_DELAY_MS = 1000;
 const MAX_BACKUPS = 255;
+const MAX_NAMED_GAMES = 3;
 
 // Decky leaves the message out of a Python error; the reason is only in its stack.
 const logError = (e: Error) => log(e.stack ?? `${e}`, "error");
@@ -35,12 +37,15 @@ const BackupCountField: FC<{ label: string; value?: number; min: number; onChang
 };
 
 export const RetentionPanel: FC = () => {
+  const [loadedRetention, setLoadedRetention] = useState<LudusaviRetention>();
   const [retention, setRetention] = useState<LudusaviRetention>();
+  const [games, setGames] = useState<LudusaviBackupListResponse["games"]>({});
   const saveTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const loadRetention = useCallback(async () => {
     const config = await getLudusaviConfig();
 
+    setLoadedRetention(config.backup.retention);
     setRetention(config.backup.retention);
   }, []);
 
@@ -63,6 +68,20 @@ export const RetentionPanel: FC = () => {
     }, SAVE_DELAY_MS);
   };
 
+  const lowered = retention && loadedRetention && 
+                  (retention.full < loadedRetention.full || retention.differential < loadedRetention.differential);
+
+  useEffect(() => {
+    if (lowered) {
+      getAllBackups()
+        .then((r) => setGames(r.games))
+        .catch(logError);
+    }
+  }, [lowered]);
+
+  const losingGames = lowered ? Object.keys(games).filter((name) => exceedsRetention(games[name].backups, retention)) : [];
+  const namedGames = losingGames.slice(0, MAX_NAMED_GAMES).join(", ");
+
   return (
     <PanelSection title="Backups to Keep">
       <PanelSectionRow>
@@ -71,6 +90,14 @@ export const RetentionPanel: FC = () => {
       <PanelSectionRow>
         <BackupCountField label="Differential" min={0} value={retention?.differential} onChange={(differential) => changeRetention({ differential })} />
       </PanelSectionRow>
+      {losingGames.length > 0 && (
+        <PanelSectionRow>
+          <div style={{ paddingTop: "0.75em", fontSize: "0.75em", color: "#ffc669" }}>
+            Next sync will delete older backups: {namedGames}
+            {losingGames.length > MAX_NAMED_GAMES && " and more"}.
+          </div>
+        </PanelSectionRow>
+      )}
     </PanelSection>
   );
 };

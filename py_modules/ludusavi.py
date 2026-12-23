@@ -73,6 +73,11 @@ class Ludusavi:
             ["backups", game_name],
         )
 
+    async def get_all_backups(self):
+        return await self._run_command(
+            ["backups"],
+        )
+
     async def get_config(self):
         return await self._run_command(
             ["config", "show"],

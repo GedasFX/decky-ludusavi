@@ -73,6 +73,10 @@ class Plugin:
         decky.logger.debug("Executing: get_game_backups('%s')", game_name)
         return await self.ludusavi.get_game_backups(game_name)
 
+    async def get_all_backups(self):
+        decky.logger.debug("Executing: get_all_backups()")
+        return await self.ludusavi.get_all_backups()
+
     async def get_plugin_logs(self):
         with open(decky.DECKY_PLUGIN_LOG) as f:
             return f.read()

@@ -17,6 +17,7 @@ export const restorePreview = (gameName: string, backupId: string) =>
 
 export const getGameBackups = (gameName: string) =>
   call<[string], LudusaviBackupListResponse>("get_game_backups", gameName);
+export const getAllBackups = () => call<[], LudusaviBackupListResponse>("get_all_backups");
 
 export const getGameCloudState = (gameName: string) =>
   asyncHandler<LudusaviCloudResponse>(
