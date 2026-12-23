@@ -2,6 +2,7 @@ interface LudusaviBackupResponse {
     errors?: {
         cloudConflict: {};
         cloudSyncFailed: {};
+        someGamesFailed?: boolean;
         unknownGames: string[];
         pluginError: string;
     };
@@ -19,8 +20,23 @@ interface LudusaviBackupResponse {
                     bytes: number;
                 };
             };
+            registry: LudusaviFileChanges;
         };
     };
+}
+
+interface LudusaviFileChanges {
+    [path: string]: {
+        change: "New" | "Same" | "Different" | "Removed";
+    };
+}
+
+interface LudusaviCloudResponse {
+    errors?: {
+        unknownGames?: string[];
+        pluginError?: string;
+    };
+    cloud?: LudusaviFileChanges;
 }
 
 interface LudusaviBackupListResponse {

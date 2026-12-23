@@ -1,8 +1,9 @@
-import { ButtonItem, ConfirmModal, Dropdown } from "@decky/ui";
+import { ConfirmModal, DialogButton, Dropdown, Focusable } from "@decky/ui";
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { GameInfo, setAppState, useAppState } from "../../util/state";
 import { getGameCloudState, getGameBackups, getLudusaviConfig, restorePreview, syncGameCloudState, restore } from "../../util/backend";
 import DeckyStoreButton from "../other/DeckyStoreButton";
+import { FileList } from "../other/FileList";
 import { toaster } from "@decky/api";
 import { FaDownload, FaUpload } from "react-icons/fa";
 
@@ -10,7 +11,8 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
   const [ludusaviConfig, setLudusaviConfig] = useState<LudusaviConfig>();
   const [cloudStatus, setCloudStatus] = useState<"OK" | "Disabled" | "Out of Sync" | "Unknown Game">();
 
-  const [outOfSyncGames, setOutOfSyncGames] = useState<string>();
+  const [cloudMessage, setCloudMessage] = useState<string>();
+  const [outOfSyncFiles, setOutOfSyncFiles] = useState<LudusaviFileChanges>({});
   const [backups, setBackups] = useState<LudusaviBackupItem[]>();
 
   // On mount, load config.
@@ -22,16 +24,20 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
 
   const refreshCloudStatus = useCallback(() => {
     setCloudStatus(undefined);
+    setCloudMessage(undefined);
     if (ludusaviConfig) {
       if (ludusaviConfig.cloud && ludusaviConfig.cloud.remote && ludusaviConfig.cloud.synchronize) {
         getGameCloudState(game.alias).then((r) => {
-          if (r.startsWith("No changes to synchronize")) {
-            setCloudStatus("OK");
-          } else if (r.startsWith("No info for these games:")) {
+          if (r.errors?.unknownGames) {
             setCloudStatus("Unknown Game");
-          } else {
+          } else if (r.errors) {
+            setCloudStatus("Disabled");
+            setCloudMessage(r.errors.pluginError);
+          } else if (r.cloud) {
             setCloudStatus("Out of Sync");
-            setOutOfSyncGames(r);
+            setOutOfSyncFiles(r.cloud);
+          } else {
+            setCloudStatus("OK");
           }
         });
       } else {
@@ -99,13 +105,23 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
   }
 
   if (cloudStatus === "Out of Sync") {
-    return <OutOfSyncSection game={game} outOfSyncGames={outOfSyncGames} refreshCloudStatus={refreshCloudStatus} />;
+    return <OutOfSyncSection game={game} files={outOfSyncFiles} refreshCloudStatus={refreshCloudStatus} />;
   }
 
-  return <BackupsDropdown game={game} backups={backups} onSelected={setSelectedBackup} />;
+  return (
+    <>
+      {cloudMessage && (
+        <>
+          <p style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", marginBottom: "0.25em" }}>{cloudMessage}</p>
+          <p style={{ fontSize: "smaller", marginTop: 0 }}>You can still restore a local backup, but the cloud may have a newer one.</p>
+        </>
+      )}
+      <BackupsDropdown game={game} backups={backups} onSelected={setSelectedBackup} />
+    </>
+  );
 };
 
-const OutOfSyncSection: FC<{ game: GameInfo; outOfSyncGames?: string; refreshCloudStatus: () => void }> = ({ game, outOfSyncGames, refreshCloudStatus }) => {
+const OutOfSyncSection: FC<{ game: GameInfo; files: LudusaviFileChanges; refreshCloudStatus: () => void }> = ({ game, files, refreshCloudStatus }) => {
   const { syncing } = useAppState();
 
   const handleCallback = useCallback(
@@ -129,15 +145,32 @@ const OutOfSyncSection: FC<{ game: GameInfo; outOfSyncGames?: string; refreshClo
         vice-versa. If you are unsure what this means, try resolving the issue in the Ludusavi Desktop GUI.
       </p>
       <p>The changed files are listed below.</p>
-      <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "8em" }}>{outOfSyncGames}</div>
-      <div style={{ display: "flex", gap: "0.5em", justifyContent: "space-evenly" }}>
-        <ButtonItem layout="below" onClick={() => handleCallback("download")} disabled={syncing}>
+      <FileList files={files} />
+      <Focusable flow-children="horizontal" style={{ display: "flex", gap: "0.5em", marginTop: "0.5em" }}>
+        <DialogButton onClick={() => handleCallback("download")} disabled={syncing} style={{ minWidth: 0 }}>
           <DeckyStoreButton icon={<FaDownload />}>Replace Local Data with Cloud</DeckyStoreButton>
-        </ButtonItem>
-        <ButtonItem layout="below" onClick={() => handleCallback("upload")} disabled={syncing}>
+        </DialogButton>
+        <DialogButton onClick={() => handleCallback("upload")} disabled={syncing} style={{ minWidth: 0 }}>
           <DeckyStoreButton icon={<FaUpload />}>Replace Cloud Data with Local</DeckyStoreButton>
-        </ButtonItem>
+        </DialogButton>
+      </Focusable>
+    </>
+  );
+};
+
+const PreviewSection: FC<{ preview: LudusaviBackupResponse }> = ({ preview }) => {
+  if (preview.errors?.pluginError) return <p>{preview.errors.pluginError}</p>;
+
+  const files: LudusaviFileChanges = Object.assign({}, ...Object.values(preview.games).flatMap((game) => [game.files, game.registry]));
+  const changes = Object.values(files);
+  const changed = changes.filter((f) => f.change !== "Same").length;
+
+  return (
+    <>
+      <div style={{ margin: "0.5em 0" }}>
+        {changes.length} file(s) · {(preview.overall.processedBytes / 1_000_000).toFixed(2)} MB · {changed} will change
       </div>
+      <FileList files={files} />
     </>
   );
 };
@@ -155,7 +188,7 @@ const BackupsDropdown: FC<{ game: GameInfo; backups?: LudusaviBackupItem[]; onSe
   }, [backups]);
 
   const [selectedBackup, setSelectedBackup] = useState<string>();
-  const [diff, setDiff] = useState<string>();
+  const [preview, setPreview] = useState<LudusaviBackupResponse>();
 
   useEffect(() => {
     if (backupsList.length > 0) {
@@ -166,20 +199,20 @@ const BackupsDropdown: FC<{ game: GameInfo; backups?: LudusaviBackupItem[]; onSe
   }, [backupsList]);
 
   useEffect(() => {
-    setDiff(undefined);
+    setPreview(undefined);
 
     if (selectedBackup) {
-      restorePreview(game.alias, selectedBackup).then((l) => setDiff(l));
+      restorePreview(game.alias, selectedBackup).then((r) => setPreview(r));
     }
   }, [selectedBackup, game.alias]);
 
   useEffect(() => {
-    if (diff) {
+    if (Object.keys(preview?.games ?? {}).length > 0) {
       onSelected(selectedBackup);
     } else {
       onSelected(undefined);
     }
-  }, [diff]); // Enable the button after diff load, not after selection.
+  }, [preview]); // Enable the button after preview load, not after selection.
 
   return (
     <>
@@ -190,7 +223,7 @@ const BackupsDropdown: FC<{ game: GameInfo; backups?: LudusaviBackupItem[]; onSe
           setSelectedBackup(q.data);
         }}
       />
-      <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "12em", overflow: "scroll", marginTop: "1em" }}>{diff}</div>
+      {preview && <PreviewSection preview={preview} />}
     </>
   );
 };
@@ -206,12 +239,17 @@ export const RestoreGameModal: FC<{ game: GameInfo; closeModal?: () => void }> =
       onOK={() => {
         setAppState("syncing", true);
         restore(game.alias, selectedBackup!)
-          .then(() => {
+          .then((r) => {
+            // Cloud errors are only warnings: Ludusavi restores the files anyway.
+            if (r.errors?.pluginError) throw r.errors.pluginError;
+            if (r.errors?.someGamesFailed) throw "Some files failed; check Plugin Logs.";
+            if (Object.keys(r.games).length === 0) throw "The backup was not found.";
+
             toaster.toast({ title: "Restore Complete", body: `Game ${game.alias} restored from backup ${selectedBackup}` });
           })
           .catch((e) => {
             console.error(e);
-            toaster.toast({ title: "Restore Failed", body: `Error restoring game ${game.alias} from backup ${selectedBackup}: ${e}` });
+            toaster.toast({ title: "Restore Failed", body: `${e}` });
           })
           .finally(() => {
             setAppState("syncing", false);

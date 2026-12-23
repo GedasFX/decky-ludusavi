@@ -1,7 +1,7 @@
 import { onGameExit, onGameStart } from "./syncUtil";
 import PluginLogsPage from "../pages/PluginLogsPage";
 import { AppLifetimeNotification } from "@decky/ui/dist/globals/steam-client/GameSessions";
-import { Unregisterable } from "@decky/ui";
+import { Unregisterable } from "@decky/ui/dist/globals/steam-client/shared";
 
 const registrations: Unregisterable[] = [];
 

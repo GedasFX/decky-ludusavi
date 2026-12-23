@@ -9,7 +9,9 @@ import { RestoreGameModal } from "../modals/RestoreGameModal";
 import { FaDownload, FaUpload } from "react-icons/fa";
 
 export const GameConfigurationPanel: FC = () => {
-  const { game_info, recent_games_selected } = useAppState();
+  const { game_info, recent_games_selected, ludusavi_enabled, syncing } = useAppState();
+  const syncDisabled = !ludusavi_enabled || syncing;
+  const syncIconClass = syncing ? "dls-rotate" : "";
   const setGameInfo = useCallback((e: unknown) => setAppState("game_info", e), []);
 
   useEffect(() => {
@@ -25,22 +27,27 @@ export const GameConfigurationPanel: FC = () => {
         <PanelSectionRow>
           <SelectGameDropdown />
         </PanelSectionRow>
+        {game_info && (
+          <PanelSectionRow>
+            <Focusable flow-children="horizontal" style={{ display: "flex", alignItems: "center", gap: "0.5em", marginTop: "0.5em" }}>
+              <DialogButton
+                onClick={() => backupGame(game_info.alias)}
+                disabled={syncDisabled}
+                style={{ minWidth: 0, display: "flex", justifyContent: "space-around" }}
+              >
+                <FaUpload size={16} className={syncIconClass} /> Backup
+              </DialogButton>
+              <DialogButton
+                onClick={() => showModal(<RestoreGameModal game={game_info} />)}
+                disabled={syncDisabled}
+                style={{ minWidth: 0, display: "flex", justifyContent: "space-around" }}
+              >
+                <FaDownload size={16} className={syncIconClass} /> Restore
+              </DialogButton>
+            </Focusable>
+          </PanelSectionRow>
+        )}
       </PanelSection>
-      {game_info && (
-        <PanelSectionRow>
-          <Focusable flow-children="horizontal" style={{ display: "flex", alignItems: "center", gap: "0.5em", margin: "-1em 0 1em 0" }}>
-            <DialogButton onClick={() => backupGame(game_info.alias)} style={{ minWidth: 0, display: "flex", justifyContent: "space-around" }}>
-              <FaUpload size={16} /> Backup
-            </DialogButton>
-            <DialogButton
-              onClick={() => showModal(<RestoreGameModal game={game_info} />)}
-              style={{ minWidth: 0, display: "flex", justifyContent: "space-around" }}
-            >
-              <FaDownload size={16} /> Restore
-            </DialogButton>
-          </Focusable>
-        </PanelSectionRow>
-      )}
       {game_info && (
         <>
           <PanelSection title="Game Config">

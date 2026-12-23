@@ -6,15 +6,18 @@ import decky  # type: ignore
 
 
 class Ludusavi:
-    bin_path: list[str] = None
-    version: str
+    bin_path: list[str] | None = None
+    version: str | None = None
 
     _env: dict[str, str]
 
     def __init__(self, bin_paths: list[str]):
         self._set_env()
+        self._bin_paths = bin_paths
+        self.find_binary()
 
-        for path in bin_paths:
+    def find_binary(self):
+        for path in self._bin_paths:
             if self._try_initialize(*path.split(" ")):
                 break
 
@@ -31,7 +34,6 @@ class Ludusavi:
         game_name: str,
         backup_id: str,
         preview: bool = False,
-        api_mode: bool = True,
     ):
         cmd = ["restore", "--backup", backup_id, game_name]
         if preview:
@@ -42,7 +44,6 @@ class Ludusavi:
         return await self._run_command(
             cmd,
             "restore_game_complete",
-            api_mode=api_mode,
         )
 
     async def sync_game_cloud_state_async(
@@ -50,7 +51,6 @@ class Ludusavi:
         game_name: str,
         direction: str = "download",
         preview: bool = False,
-        api_mode: bool = True,
     ):
         if not (direction == "upload" or direction == "download"):
             raise ValueError("Invalid direction. Use 'upload' or 'download'.")
@@ -64,7 +64,6 @@ class Ludusavi:
         return await self._run_command(
             cmd,
             "sync_game_cloud_state_complete",
-            api_mode=api_mode,
         )
 
     async def get_game_backups(self, game_name: str):
@@ -80,7 +79,6 @@ class Ludusavi:
     async def get_normalized_game_name(self, game_name: str):
         return await self._run_command(
             ["find", "--normalized", game_name],
-            api_mode=False,
         )
 
     async def get_game_name_by_app_id(self, app_id: str):
@@ -98,16 +96,16 @@ class Ludusavi:
     async def _run_command(
         self, cmd: list[str], event: str | None = None, api_mode: bool = True
     ):
-        if not self.bin_path:
-            raise Exception("Ludusavi binary not found")
-
-        cmd = [*self.bin_path, *cmd]
-        if api_mode:
-            cmd.append("--api")
-
-        decky.logger.info("Running command: %s", subprocess.list2cmdline(cmd))
-
         try:
+            if not self.bin_path:
+                raise Exception("Ludusavi binary not found")
+
+            cmd = [*self.bin_path, *cmd]
+            if api_mode:
+                cmd.append("--api")
+
+            decky.logger.info("Running command: %s", subprocess.list2cmdline(cmd))
+
             process = await asyncio.create_subprocess_exec(
                 *cmd,
                 env=self._env,
@@ -120,8 +118,7 @@ class Ludusavi:
             decky.logger.info(result_str)
 
             if api_mode:
-                json_end = result_str.rindex("}") + 1
-                result_str = json.loads(result_str[:json_end])
+                result_str = self._parse_api_output(result_str)
 
             if event:
                 await decky.emit(event, result_str)
@@ -129,10 +126,18 @@ class Ludusavi:
             return result_str
 
         except Exception as e:
-            if event:
-                await decky.emit(event, {"errors": {"pluginError": str(e)}})
+            if not event:
+                raise
 
-            raise
+            decky.logger.error(e)
+            await decky.emit(event, {"errors": {"pluginError": str(e)}})
+
+    def _parse_api_output(self, output: str):
+        try:
+            return json.loads(output[: output.rindex("}") + 1])
+        except ValueError:
+            # Ludusavi reports some failures as plain text, even with --api.
+            raise Exception(output.strip() or "Ludusavi stopped without an answer.") from None
 
     def _set_env(self):
         # Fix env for flatpak support.
@@ -153,6 +158,7 @@ class Ludusavi:
                 env=self._env,
                 stderr=subprocess.STDOUT,
                 text=True,
+                timeout=10,
             )
 
             decky.logger.debug("Command Output: %s", output)
@@ -161,38 +167,51 @@ class Ludusavi:
             self.version = output
 
             return True
-        except FileNotFoundError as e:
+        except (OSError, subprocess.TimeoutExpired) as e:
             decky.logger.error(e)
+            return False
         except subprocess.CalledProcessError as e:
             decky.logger.error(e)
             decky.logger.error(e.output)
             return False
 
     async def install(self):
-        process = await asyncio.create_subprocess_exec(
-            *[
-                "flatpak",
-                "install",
-                "--or-update",
-                "-u",
-                "-y",
-                "--app",
-                "com.github.mtkennerly.ludusavi",
-                "--noninteractive",
-            ],
-            env=self._env,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-        )
-        stdout, _ = await process.communicate()
-        decky.logger.info("Ludusavi Update Result: %s", stdout.decode())
-
-        if process.returncode != 0:
-            await decky.emit(
-                "install_ludusavi_complete",
-                {"errors": {"pluginError": "Failed to install Ludusavi."}},
+        try:
+            process = await asyncio.create_subprocess_exec(
+                *[
+                    "flatpak",
+                    "install",
+                    "--or-update",
+                    "-u",
+                    "-y",
+                    "--app",
+                    "com.github.mtkennerly.ludusavi",
+                    "--noninteractive",
+                ],
+                env=self._env,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT,
             )
-            return
+            stdout, _ = await process.communicate()
+            decky.logger.info("Ludusavi Update Result: %s", stdout.decode())
 
-        self.__init__(["flatpak run com.github.mtkennerly.ludusavi"])
-        await decky.emit("install_ludusavi_complete", {"result": "ok"})
+            if process.returncode != 0:
+                await decky.emit(
+                    "install_ludusavi_complete",
+                    {"errors": {"pluginError": "Failed to install Ludusavi."}},
+                )
+                return
+
+            await asyncio.to_thread(self.find_binary)
+
+            if not self.bin_path:
+                await decky.emit(
+                    "install_ludusavi_complete",
+                    {"errors": {"pluginError": "Ludusavi was installed, but it won't start. Check the plugin logs."}},
+                )
+                return
+
+            await decky.emit("install_ludusavi_complete", {"result": "ok"})
+        except Exception as e:
+            decky.logger.error(e)
+            await decky.emit("install_ludusavi_complete", {"errors": {"pluginError": str(e)}})

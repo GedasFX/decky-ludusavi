@@ -16,10 +16,11 @@ const AliasConfigurator: FC<{ alias: string; onChange: (alias: string) => void }
     setSearching(true);
     try {
       const result = await getNormalizedGameName(str);
+      const name = Object.keys(result.games ?? {})[0];
 
-      if (result && !result.startsWith("No info for these games:")) {
-        setStr(result.trim());
-        onChange(result.trim());
+      if (name) {
+        setStr(name);
+        onChange(name);
         setGameFound(true);
         return;
       }

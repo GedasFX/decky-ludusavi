@@ -21,7 +21,7 @@ After you have Ludusavi installed, make sure to open it and configure it. Quick 
 * CUSTOM GAMES
    * If you have games that are not PC games (e.g. emulation), you may need to add paths to them here.
 * OTHER
-   * Cloud - Set path to Rclone (download if needed), and set up your remote. Here you can specify the folder name if needed. You will also find a button to pull files from remote. This button will later be added to the Decky UI (https://github.com/GedasFX/decky-ludusavi/issues/3).
+   * Cloud - Set up your remote. The Flatpak version already includes Rclone (`/app/bin/rclone`). Here you can specify the folder name if needed. You will also find a button to pull files from remote. This button will later be added to the Decky UI (https://github.com/GedasFX/decky-ludusavi/issues/3).
    * Backup Exclusions - If some paths need to be excluded no matter what, set them here.
 
 ## Troubleshooting

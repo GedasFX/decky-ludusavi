@@ -1,4 +1,4 @@
-import { ButtonItem, PanelSection, PanelSectionRow } from "@decky/ui";
+import { ButtonItem, Field, PanelSection, PanelSectionRow } from "@decky/ui";
 import appState, { useAppState } from "../../util/state";
 import PluginLogsPage from "../../pages/PluginLogsPage";
 import DeckyStoreButton from "../other/DeckyStoreButton";
@@ -18,7 +18,12 @@ const LudusaviUpdateButton = () => {
       onClick={() => {
         setUpdating(true);
         installLudusavi()
-          .then(() => {
+          .then((result) => {
+            if (result.errors) {
+              toaster.toast({ title: `⛔ Ludusavi: ${ludusavi_enabled ? "Update" : "Install"} Failed`, body: result.errors.pluginError });
+              return;
+            }
+
             toaster.toast({
               title: "Decky Ludusavi",
               body: `Ludusavi ${ludusavi_enabled ? "Updated" : "Installed"}. Restarting plugin...`,
@@ -84,20 +89,26 @@ function LudusaviVersionPanelContent() {
 
   if (!ludusavi_enabled) {
     return (
-      <PanelSectionRow>
-        <div
-          style={{
-            fontSize: "0.7em",
-            marginLeft: "-1em",
-            marginRight: "-3em",
-          }}
-        >
-          <div>Ludusavi not found. Plugin functionality limited.</div>
-          <div>
-            Install Ludusavi from 'Discover' in Desktop mode. If issue persists, ask for help on GitHub or Discord.
+      <>
+        <PanelSectionRow>
+          <div
+            style={{
+              fontSize: "0.7em",
+            }}
+          >
+            <div>Ludusavi not found. Plugin functionality limited.</div>
+            <div>
+              Install Ludusavi from 'Discover' in Desktop mode. If issue persists, ask for help on GitHub or Discord.
+            </div>
           </div>
-        </div>
-      </PanelSectionRow>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <PluginLogsButton />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <LudusaviUpdateButton />
+        </PanelSectionRow>
+      </>
     );
   }
 
@@ -113,7 +124,9 @@ function LudusaviVersionPanelContent() {
         <LudusaviUpdateButton />
       </PanelSectionRow>
       <PanelSectionRow>
-        <div>{ludusavi_version}</div>
+        <Field label="Version" bottomSeparator="none">
+          {ludusavi_version.replace("ludusavi", "").trim()}
+        </Field>
       </PanelSectionRow>
     </>
   );
