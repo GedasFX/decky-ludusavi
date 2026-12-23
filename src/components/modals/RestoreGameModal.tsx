@@ -128,7 +128,11 @@ const OutOfSyncSection: FC<{ game: GameInfo; files: LudusaviFileChanges; refresh
     (direction: "upload" | "download") => {
       setAppState("syncing", true);
       syncGameCloudState(game.alias, direction)
-        .then(() => {
+        .then((r) => {
+          if (r.errors) {
+            toaster.toast({ title: "⛔ Ludusavi: Replace Failed", body: "Check Plugin Logs for details." });
+          }
+
           refreshCloudStatus();
         })
         .finally(() => {

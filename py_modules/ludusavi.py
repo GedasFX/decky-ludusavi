@@ -167,6 +167,8 @@ class Ludusavi:
 
             if api_mode:
                 result_str = self._parse_api_output(result_str)
+            elif process.returncode != 0:
+                raise Exception(result_str.strip() or "Ludusavi stopped without an answer.")
 
             if event:
                 await decky.emit(event, result_str)
