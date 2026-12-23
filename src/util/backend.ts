@@ -17,6 +17,7 @@ export const restorePreview = (gameName: string, backupId: string) =>
 
 export const getGameBackups = (gameName: string) =>
   call<[string], LudusaviBackupListResponse>("get_game_backups", gameName);
+export const getAllBackups = () => call<[], LudusaviBackupListResponse>("get_all_backups");
 
 export const getGameCloudState = (gameName: string) =>
   asyncHandler<LudusaviCloudResponse>(
@@ -30,6 +31,8 @@ export const syncGameCloudState = (gameName: string, direction: "upload" | "down
   );
 
 export const getLudusaviConfig = () => call<[], LudusaviConfig>("get_ludusavi_config");
+export const setLudusaviRetention = ({ full, differential }: LudusaviRetention) =>
+  call<[number, number], void>("set_ludusavi_retention", full, differential);
 
 export const getConfig = <T>(key: keyof PersistentState) => call<[string], T>("get_config", key);
 export const setConfig = <T>(key: keyof PersistentState, value: T) => call<[string, T]>("set_config", key, value);

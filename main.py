@@ -73,6 +73,10 @@ class Plugin:
         decky.logger.debug("Executing: get_game_backups('%s')", game_name)
         return await self.ludusavi.get_game_backups(game_name)
 
+    async def get_all_backups(self):
+        decky.logger.debug("Executing: get_all_backups()")
+        return await self.ludusavi.get_all_backups()
+
     async def get_plugin_logs(self):
         with open(decky.DECKY_PLUGIN_LOG) as f:
             return f.read()
@@ -80,6 +84,10 @@ class Plugin:
     async def get_ludusavi_config(self):
         decky.logger.debug("Executing: get_ludusavi_config()")
         return await self.ludusavi.get_config()
+
+    async def set_ludusavi_retention(self, full: int, differential: int):
+        decky.logger.info("Executing: set_ludusavi_retention(%s, %s)", full, differential)
+        await self.ludusavi.set_retention(full, differential)
 
     async def get_game_name_by_appid_from_manifest(self, app_id: str):
         decky.logger.debug("Executing: get_game_name_by_appid_from_manifest('%s')", app_id)

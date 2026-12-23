@@ -52,5 +52,5 @@ interface LudusaviBackupItem {
     name: string;
     when: string;
     os: string;
-    locked: false;
+    locked: boolean;
 }

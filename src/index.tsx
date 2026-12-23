@@ -5,14 +5,11 @@ import LudusaviVersionPanel from "./components/sidebar/LusudaviVersionPanel";
 import appState, { useAppState } from "./util/state";
 import ConfigurationPanel from "./components/sidebar/ConfigurationPanel";
 import { GameConfigurationPanel } from "./components/sidebar/GameConfigurationPanel";
+import { RetentionPanel } from "./components/sidebar/RetentionPanel";
 import { registerDependencies } from "./util/registrations";
 
 const Content: FC = () => {
   const { ludusavi_enabled } = useAppState();
-
-  if (!ludusavi_enabled) {
-    <LudusaviVersionPanel />;
-  }
 
   return (
     <>
@@ -28,8 +25,13 @@ const Content: FC = () => {
           }
         `}
       </style>
-      <GameConfigurationPanel />
-      <ConfigurationPanel />
+      {ludusavi_enabled && (
+        <>
+          <GameConfigurationPanel />
+          <ConfigurationPanel />
+          <RetentionPanel />
+        </>
+      )}
       <LudusaviVersionPanel />
     </>
   );

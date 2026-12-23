@@ -1,5 +1,6 @@
 import asyncio
 import os
+import re
 import subprocess
 import json
 import decky  # type: ignore
@@ -8,6 +9,7 @@ import decky  # type: ignore
 class Ludusavi:
     bin_path: list[str] | None = None
     version: str | None = None
+    config_path: str | None = None
 
     _env: dict[str, str]
 
@@ -71,10 +73,56 @@ class Ludusavi:
             ["backups", game_name],
         )
 
+    async def get_all_backups(self):
+        return await self._run_command(
+            ["backups"],
+        )
+
     async def get_config(self):
         return await self._run_command(
             ["config", "show"],
         )
+
+    async def set_retention(self, full: int, differential: int):
+        # Ludusavi doesn't check these when it reads its config.
+        if full not in range(1, 256) or differential not in range(0, 256):
+            raise ValueError("Keep 1 to 255 full and 0 to 255 differential backups.")
+        if not self.config_path:
+            raise Exception("Ludusavi's config file wasn't found.")
+
+        expected = await self.get_config()
+        expected["backup"]["retention"].update(full=full, differential=differential)
+
+        with open(self.config_path, encoding="utf-8", newline="") as f:
+            original = f.read()
+
+        try:
+            self._write_config(self._edit_retention(original, full, differential))
+            if await self.get_config() != expected:
+                raise Exception("Another setting changed too.")
+        except Exception as e:
+            self._write_config(original)
+            raise Exception("Couldn't change Ludusavi's config file. Change it in Ludusavi instead.") from e
+
+    def _write_config(self, text: str):
+        with open(self.config_path, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+
+    @staticmethod
+    def _edit_retention(text: str, full: int, differential: int) -> str:
+        # Ludusavi has no command to change its config, and rewriting the whole file could lose what the user put there.
+        if not re.search(r"^backup:$", text, re.M):
+            text = f"{text.rstrip()}\nbackup:\n"
+        if not re.search(r"^  retention:$", text, re.M):
+            text = re.sub(r"^backup:$", "backup:\n  retention:", text, count=1, flags=re.M)
+
+        for key, value in (("differential", differential), ("full", full)):
+            line = rf"(^  retention:(?:\n    .*)*?\n    {key}: *)\S+"
+            text, found = re.subn(line, rf"\g<1>{value}", text, count=1, flags=re.M)
+            if not found:
+                text = re.sub(r"^  retention:$", f"  retention:\n    {key}: {value}", text, count=1, flags=re.M)
+
+        return text
     
     async def get_normalized_game_name(self, game_name: str):
         return await self._run_command(
@@ -164,6 +212,7 @@ class Ludusavi:
             decky.logger.debug("Command Output: %s", output)
 
             self.bin_path = bin_path
+            self.config_path = self._find_config_path()
             self.version = output
 
             return True
@@ -174,6 +223,21 @@ class Ludusavi:
             decky.logger.error(e)
             decky.logger.error(e.output)
             return False
+
+    def _find_config_path(self) -> str | None:
+        try:
+            output = subprocess.check_output(
+                [*self.bin_path, "config", "path"],
+                env=self._env,
+                text=True,
+                timeout=10,
+            )
+
+            return output.strip() or None
+        except (OSError, subprocess.SubprocessError) as e:
+            # Should never happen, but in case it does, do not block initialization.
+            decky.logger.error(e)
+            return None
 
     async def install(self):
         try:
