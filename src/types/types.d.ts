@@ -13,7 +13,15 @@ declare module "*.jpg" {
   export default content;
 }
 
+interface LudusaviRetention {
+  full: number;
+  differential: number;
+}
+
 interface LudusaviConfig {
+  backup: {
+    retention: LudusaviRetention;
+  }
   cloud: {
     remote: unknown | null;
     path: string;

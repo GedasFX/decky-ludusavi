@@ -81,6 +81,10 @@ class Plugin:
         decky.logger.debug("Executing: get_ludusavi_config()")
         return await self.ludusavi.get_config()
 
+    async def set_ludusavi_retention(self, full: int, differential: int):
+        decky.logger.info("Executing: set_ludusavi_retention(%s, %s)", full, differential)
+        await self.ludusavi.set_retention(full, differential)
+
     async def get_game_name_by_appid_from_manifest(self, app_id: str):
         decky.logger.debug("Executing: get_game_name_by_appid_from_manifest('%s')", app_id)
         return await self.ludusavi.get_game_name_by_app_id(app_id)
