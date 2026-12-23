@@ -10,7 +10,7 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
   const [ludusaviConfig, setLudusaviConfig] = useState<LudusaviConfig>();
   const [cloudStatus, setCloudStatus] = useState<"OK" | "Disabled" | "Out of Sync" | "Unknown Game">();
 
-  const [outOfSyncGames, setOutOfSyncGames] = useState<string>();
+  const [cloudMessage, setCloudMessage] = useState<string>();
   const [backups, setBackups] = useState<LudusaviBackupItem[]>();
 
   // On mount, load config.
@@ -22,6 +22,7 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
 
   const refreshCloudStatus = useCallback(() => {
     setCloudStatus(undefined);
+    setCloudMessage(undefined);
     if (ludusaviConfig) {
       if (ludusaviConfig.cloud && ludusaviConfig.cloud.remote && ludusaviConfig.cloud.synchronize) {
         getGameCloudState(game.alias).then((r) => {
@@ -29,9 +30,13 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
             setCloudStatus("OK");
           } else if (r.startsWith("No info for these games:")) {
             setCloudStatus("Unknown Game");
-          } else {
+          } else if (r.startsWith("[")) {
+            // Changed files list start with [+] or [-]
             setCloudStatus("Out of Sync");
-            setOutOfSyncGames(r);
+            setCloudMessage(r);
+          } else {
+            setCloudStatus("Disabled");
+            setCloudMessage(r);
           }
         });
       } else {
@@ -99,10 +104,20 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
   }
 
   if (cloudStatus === "Out of Sync") {
-    return <OutOfSyncSection game={game} outOfSyncGames={outOfSyncGames} refreshCloudStatus={refreshCloudStatus} />;
+    return <OutOfSyncSection game={game} outOfSyncGames={cloudMessage} refreshCloudStatus={refreshCloudStatus} />;
   }
 
-  return <BackupsDropdown game={game} backups={backups} onSelected={setSelectedBackup} />;
+  return (
+    <>
+      {cloudMessage && (
+        <>
+          <p style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{cloudMessage.trim()}</p>
+          <p>You can still restore a local backup, but the cloud may have a newer one.</p>
+        </>
+      )}
+      <BackupsDropdown game={game} backups={backups} onSelected={setSelectedBackup} />
+    </>
+  );
 };
 
 const OutOfSyncSection: FC<{ game: GameInfo; outOfSyncGames?: string; refreshCloudStatus: () => void }> = ({ game, outOfSyncGames, refreshCloudStatus }) => {
