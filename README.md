@@ -9,7 +9,7 @@ Backup and Restore your files from local storage, Dropbox, Google Drive, OneDriv
 
 ## Requirements / Installation
 
-To run this plugin, you MUST have Ludusavi installed seperately on your Steam Deck. You can either install a flatpak from 'Discover', or have a binary (and have it in PATH).
+To run this plugin, you MUST have Ludusavi installed seperately on your Steam Deck. You can either install a flatpak from 'Discover', or put the `ludusavi` binary (or a link to it) at `~/.local/bin/ludusavi`. If you have both, the flatpak is used.
 
 After you have Ludusavi installed, make sure to open it and configure it. Quick overview of what needs to be configured:
 
