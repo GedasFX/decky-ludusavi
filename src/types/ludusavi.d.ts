@@ -2,6 +2,7 @@ interface LudusaviBackupResponse {
     errors?: {
         cloudConflict: {};
         cloudSyncFailed: {};
+        someGamesFailed?: boolean;
         unknownGames: string[];
         pluginError: string;
     };

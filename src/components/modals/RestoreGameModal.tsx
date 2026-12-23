@@ -239,7 +239,12 @@ export const RestoreGameModal: FC<{ game: GameInfo; closeModal?: () => void }> =
       onOK={() => {
         setAppState("syncing", true);
         restore(game.alias, selectedBackup!)
-          .then(() => {
+          .then((r) => {
+            // Cloud errors are only warnings: Ludusavi restores the files anyway.
+            if (r.errors?.pluginError) throw r.errors.pluginError;
+            if (r.errors?.someGamesFailed) throw "Some files could not be restored. Check the plugin logs.";
+            if (Object.keys(r.games).length === 0) throw "The backup was not found.";
+
             toaster.toast({ title: "Restore Complete", body: `Game ${game.alias} restored from backup ${selectedBackup}` });
           })
           .catch((e) => {
