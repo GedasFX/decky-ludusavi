@@ -1,4 +1,4 @@
-import { ButtonItem, PanelSection, PanelSectionRow } from "@decky/ui";
+import { ButtonItem, Field, PanelSection, PanelSectionRow } from "@decky/ui";
 import appState, { useAppState } from "../../util/state";
 import PluginLogsPage from "../../pages/PluginLogsPage";
 import DeckyStoreButton from "../other/DeckyStoreButton";
@@ -126,7 +126,9 @@ function LudusaviVersionPanelContent() {
         <LudusaviUpdateButton />
       </PanelSectionRow>
       <PanelSectionRow>
-        <div>{ludusavi_version}</div>
+        <Field label="Version" bottomSeparator="none">
+          {ludusavi_version.replace("ludusavi", "").trim()}
+        </Field>
       </PanelSectionRow>
     </>
   );
