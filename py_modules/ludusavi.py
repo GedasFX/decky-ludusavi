@@ -137,7 +137,7 @@ class Ludusavi:
             return json.loads(output[: output.rindex("}") + 1])
         except ValueError:
             # Ludusavi reports some failures as plain text, even with --api.
-            raise Exception(output.strip()) from None
+            raise Exception(output.strip() or "Ludusavi stopped without an answer.") from None
 
     def _set_env(self):
         # Fix env for flatpak support.
