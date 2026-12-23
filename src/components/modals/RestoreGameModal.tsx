@@ -1,8 +1,9 @@
-import { ButtonItem, ConfirmModal, Dropdown } from "@decky/ui";
+import { ConfirmModal, DialogButton, Dropdown, Focusable } from "@decky/ui";
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { GameInfo, setAppState, useAppState } from "../../util/state";
 import { getGameCloudState, getGameBackups, getLudusaviConfig, restorePreview, syncGameCloudState, restore } from "../../util/backend";
 import DeckyStoreButton from "../other/DeckyStoreButton";
+import { FileList } from "../other/FileList";
 import { toaster } from "@decky/api";
 import { FaDownload, FaUpload } from "react-icons/fa";
 
@@ -11,6 +12,7 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
   const [cloudStatus, setCloudStatus] = useState<"OK" | "Disabled" | "Out of Sync" | "Unknown Game">();
 
   const [cloudMessage, setCloudMessage] = useState<string>();
+  const [outOfSyncFiles, setOutOfSyncFiles] = useState<LudusaviFileChanges>({});
   const [backups, setBackups] = useState<LudusaviBackupItem[]>();
 
   // On mount, load config.
@@ -33,7 +35,7 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
             setCloudMessage(r.errors.pluginError);
           } else if (r.cloud) {
             setCloudStatus("Out of Sync");
-            setCloudMessage(Object.keys(r.cloud).join("\n"));
+            setOutOfSyncFiles(r.cloud);
           } else {
             setCloudStatus("OK");
           }
@@ -103,15 +105,15 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
   }
 
   if (cloudStatus === "Out of Sync") {
-    return <OutOfSyncSection game={game} outOfSyncGames={cloudMessage} refreshCloudStatus={refreshCloudStatus} />;
+    return <OutOfSyncSection game={game} files={outOfSyncFiles} refreshCloudStatus={refreshCloudStatus} />;
   }
 
   return (
     <>
       {cloudMessage && (
         <>
-          <p style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{cloudMessage}</p>
-          <p>You can still restore a local backup, but the cloud may have a newer one.</p>
+          <p style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", marginBottom: "0.25em" }}>{cloudMessage}</p>
+          <p style={{ fontSize: "smaller", marginTop: 0 }}>You can still restore a local backup, but the cloud may have a newer one.</p>
         </>
       )}
       <BackupsDropdown game={game} backups={backups} onSelected={setSelectedBackup} />
@@ -119,7 +121,7 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
   );
 };
 
-const OutOfSyncSection: FC<{ game: GameInfo; outOfSyncGames?: string; refreshCloudStatus: () => void }> = ({ game, outOfSyncGames, refreshCloudStatus }) => {
+const OutOfSyncSection: FC<{ game: GameInfo; files: LudusaviFileChanges; refreshCloudStatus: () => void }> = ({ game, files, refreshCloudStatus }) => {
   const { syncing } = useAppState();
 
   const handleCallback = useCallback(
@@ -143,27 +145,34 @@ const OutOfSyncSection: FC<{ game: GameInfo; outOfSyncGames?: string; refreshClo
         vice-versa. If you are unsure what this means, try resolving the issue in the Ludusavi Desktop GUI.
       </p>
       <p>The changed files are listed below.</p>
-      <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "8em" }}>{outOfSyncGames}</div>
-      <div style={{ display: "flex", gap: "0.5em", justifyContent: "space-evenly" }}>
-        <ButtonItem layout="below" onClick={() => handleCallback("download")} disabled={syncing}>
+      <FileList files={files} />
+      <Focusable flow-children="horizontal" style={{ display: "flex", gap: "0.5em", marginTop: "0.5em" }}>
+        <DialogButton onClick={() => handleCallback("download")} disabled={syncing} style={{ minWidth: 0 }}>
           <DeckyStoreButton icon={<FaDownload />}>Replace Local Data with Cloud</DeckyStoreButton>
-        </ButtonItem>
-        <ButtonItem layout="below" onClick={() => handleCallback("upload")} disabled={syncing}>
+        </DialogButton>
+        <DialogButton onClick={() => handleCallback("upload")} disabled={syncing} style={{ minWidth: 0 }}>
           <DeckyStoreButton icon={<FaUpload />}>Replace Cloud Data with Local</DeckyStoreButton>
-        </ButtonItem>
-      </div>
+        </DialogButton>
+      </Focusable>
     </>
   );
 };
 
-const formatPreview = (preview: LudusaviBackupResponse) => {
-  if (preview.errors?.pluginError) return preview.errors.pluginError;
+const PreviewSection: FC<{ preview: LudusaviBackupResponse }> = ({ preview }) => {
+  if (preview.errors?.pluginError) return <p>{preview.errors.pluginError}</p>;
 
-  const changes = Object.values(preview.games)
-    .flatMap((game) => Object.entries({ ...game.files, ...game.registry }))
-    .map(([path, { change }]) => `[${change}] ${path}`);
+  const files: LudusaviFileChanges = Object.assign({}, ...Object.values(preview.games).flatMap((game) => [game.files, game.registry]));
+  const changes = Object.values(files);
+  const changed = changes.filter((f) => f.change !== "Same").length;
 
-  return [...changes, "", `Size: ${(preview.overall.processedBytes / 1_000_000).toFixed(2)} MB`].join("\n");
+  return (
+    <>
+      <div style={{ margin: "0.5em 0" }}>
+        {changes.length} file(s) · {(preview.overall.processedBytes / 1_000_000).toFixed(2)} MB · {changed} will change
+      </div>
+      <FileList files={files} />
+    </>
+  );
 };
 
 const BackupsDropdown: FC<{ game: GameInfo; backups?: LudusaviBackupItem[]; onSelected: (backupId?: string) => void }> = ({ game, backups, onSelected }) => {
@@ -214,7 +223,7 @@ const BackupsDropdown: FC<{ game: GameInfo; backups?: LudusaviBackupItem[]; onSe
           setSelectedBackup(q.data);
         }}
       />
-      <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "12em", overflow: "scroll", marginTop: "1em" }}>{preview && formatPreview(preview)}</div>
+      {preview && <PreviewSection preview={preview} />}
     </>
   );
 };

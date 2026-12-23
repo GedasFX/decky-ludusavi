@@ -19,12 +19,14 @@ interface LudusaviBackupResponse {
                     bytes: number;
                 };
             };
-            registry: {
-                [registryPath: string]: {
-                    change: "New" | "Same" | "Different" | "Removed";
-                };
-            };
+            registry: LudusaviFileChanges;
         };
+    };
+}
+
+interface LudusaviFileChanges {
+    [path: string]: {
+        change: "New" | "Same" | "Different" | "Removed";
     };
 }
 
@@ -33,11 +35,7 @@ interface LudusaviCloudResponse {
         unknownGames?: string[];
         pluginError?: string;
     };
-    cloud?: {
-        [filePath: string]: {
-            change: "New" | "Same" | "Different" | "Removed";
-        };
-    };
+    cloud?: LudusaviFileChanges;
 }
 
 interface LudusaviBackupListResponse {

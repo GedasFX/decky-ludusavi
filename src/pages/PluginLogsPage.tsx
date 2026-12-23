@@ -1,11 +1,12 @@
 import { routerHook } from "@decky/api";
 import { Navigation } from "@decky/ui";
 import React, { useEffect, useRef, useState } from "react";
+import { ScrollBox } from "../components/other/ScrollBox";
 import { getPluginLogs } from "../util/backend";
 
 const LogsView: React.FC = () => {
   const [logs, setLogs] = useState<string[]>();
-  const logPreRef = useRef<HTMLPreElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const idx = setInterval(() => {
@@ -24,20 +25,18 @@ const LogsView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    logPreRef.current?.scrollTo({
-      top: logPreRef.current.scrollHeight,
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
       behavior: "smooth",
     });
   }, [logs]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", margin: "1em", marginTop: "40px", marginBottom: "40px" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", boxSizing: "border-box", padding: "40px 1em 50px" }}>
       <h2 style={{ flexShrink: 0 }}>Decky Ludusavi - Plugin Logs</h2>
-      <div style={{ flexGrow: 1, overflow: "auto", maxHeight: "24em" }}>
-        <pre ref={logPreRef} style={{ overflowY: "scroll", whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: "smaller", height: "100%" }}>
-          {logs}
-        </pre>
-      </div>
+      <ScrollBox scrollRef={scrollRef} style={{ flexGrow: 1, minHeight: 0 }}>
+        <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", margin: 0 }}>{logs}</pre>
+      </ScrollBox>
     </div>
   );
 };

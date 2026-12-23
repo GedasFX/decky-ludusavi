@@ -126,17 +126,18 @@ class Ludusavi:
             return result_str
 
         except Exception as e:
-            if event:
-                await decky.emit(event, {"errors": {"pluginError": str(e)}})
+            if not event:
+                raise
 
-            raise
+            decky.logger.error(e)
+            await decky.emit(event, {"errors": {"pluginError": str(e)}})
 
     def _parse_api_output(self, output: str):
         try:
             return json.loads(output[: output.rindex("}") + 1])
         except ValueError:
             # Ludusavi reports some failures as plain text, even with --api.
-            raise Exception(output.strip())
+            raise Exception(output.strip()) from None
 
     def _set_env(self):
         # Fix env for flatpak support.
