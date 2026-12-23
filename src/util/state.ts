@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getConfig, getLudusaviVersion, setConfig, setGameConfig } from "./backend";
+import { getConfig, getLudusaviVersion, getNormalizedGameName, setConfig, setGameConfig } from "./backend";
 import { toaster } from "@decky/api";
 
 export interface GameNameFindResult {
@@ -36,6 +36,17 @@ export type State = {
 
   recent_games_selected?: string; // While its local state, dropdown gets unmounted when popup appears, so needs to be global state
 } & PersistentState;
+
+const findAlias = async (gameName: string) => {
+  try {
+    const result = await getNormalizedGameName(gameName);
+
+    return Object.keys(result.games ?? {})[0] ?? gameName;
+  } catch (e) {
+    console.error("Ludusavi: could not search for the game's name", e);
+    return gameName;
+  }
+};
 
 class AppState {
   private _subscribers: { id: number; callback: (e: State) => void }[] = [];
@@ -104,7 +115,8 @@ class AppState {
       recent.splice(lastUsedIdx, 1);
     }
     else {
-      setGameConfig(gameName, { name: gameName, alias: gameName, autoSync: this.currentState.auto_backup_new_games });
+      const alias = await findAlias(gameName);
+      setGameConfig(gameName, { name: gameName, alias, autoSync: this.currentState.auto_backup_new_games });
 
       if (appState.currentState.auto_backup_toast_enabled) {
         toaster.toast({ title: "Ludusavi", body: 'New game detected. Open Ludusavi to configure.' });
