@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getConfig, getLudusaviVersion, getNormalizedGameName, setConfig, setGameConfig } from "./backend";
+import { getConfig, getGameConfig, getLudusaviVersion, getNormalizedGameName, setConfig, setGameConfig } from "./backend";
 import { toaster } from "@decky/api";
 
 export interface GameNameFindResult {
@@ -106,6 +106,7 @@ class AppState {
   };
 
   public pushRecentGame = async (gameName: string) => {
+    const gameConfig = await getGameConfig(gameName);
     const recent = [...this.currentState.recent_games];
 
     // Move game up in the stack
@@ -114,7 +115,8 @@ class AppState {
     if (lastUsedIdx >= 0) {
       recent.splice(lastUsedIdx, 1);
     }
-    else {
+
+    if (!gameConfig) {
       const alias = await findAlias(gameName);
       setGameConfig(gameName, { name: gameName, alias, autoSync: this.currentState.auto_backup_new_games });
 
