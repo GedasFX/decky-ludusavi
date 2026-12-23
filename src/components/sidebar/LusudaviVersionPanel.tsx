@@ -94,8 +94,6 @@ function LudusaviVersionPanelContent() {
           <div
             style={{
               fontSize: "0.7em",
-              marginLeft: "-1em",
-              marginRight: "-3em",
             }}
           >
             <div>Ludusavi not found. Plugin functionality limited.</div>
