@@ -26,17 +26,16 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
     if (ludusaviConfig) {
       if (ludusaviConfig.cloud && ludusaviConfig.cloud.remote && ludusaviConfig.cloud.synchronize) {
         getGameCloudState(game.alias).then((r) => {
-          if (r.startsWith("No changes to synchronize")) {
-            setCloudStatus("OK");
-          } else if (r.startsWith("No info for these games:")) {
+          if (r.errors?.unknownGames) {
             setCloudStatus("Unknown Game");
-          } else if (r.startsWith("[")) {
-            // Changed files list start with [+] or [-]
-            setCloudStatus("Out of Sync");
-            setCloudMessage(r);
-          } else {
+          } else if (r.errors) {
             setCloudStatus("Disabled");
-            setCloudMessage(r);
+            setCloudMessage(r.errors.pluginError);
+          } else if (r.cloud) {
+            setCloudStatus("Out of Sync");
+            setCloudMessage(Object.keys(r.cloud).join("\n"));
+          } else {
+            setCloudStatus("OK");
           }
         });
       } else {
@@ -111,7 +110,7 @@ const ModalBody: FC<{ game: GameInfo; setSelectedBackup: (backupId?: string) => 
     <>
       {cloudMessage && (
         <>
-          <p style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{cloudMessage.trim()}</p>
+          <p style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{cloudMessage}</p>
           <p>You can still restore a local backup, but the cloud may have a newer one.</p>
         </>
       )}
@@ -157,6 +156,16 @@ const OutOfSyncSection: FC<{ game: GameInfo; outOfSyncGames?: string; refreshClo
   );
 };
 
+const formatPreview = (preview: LudusaviBackupResponse) => {
+  if (preview.errors?.pluginError) return preview.errors.pluginError;
+
+  const changes = Object.values(preview.games)
+    .flatMap((game) => Object.entries({ ...game.files, ...game.registry }))
+    .map(([path, { change }]) => `[${change}] ${path}`);
+
+  return [...changes, "", `Size: ${(preview.overall.processedBytes / 1_000_000).toFixed(2)} MB`].join("\n");
+};
+
 const BackupsDropdown: FC<{ game: GameInfo; backups?: LudusaviBackupItem[]; onSelected: (backupId?: string) => void }> = ({ game, backups, onSelected }) => {
   const backupsList = useMemo(() => {
     if (!backups) return [];
@@ -170,7 +179,7 @@ const BackupsDropdown: FC<{ game: GameInfo; backups?: LudusaviBackupItem[]; onSe
   }, [backups]);
 
   const [selectedBackup, setSelectedBackup] = useState<string>();
-  const [diff, setDiff] = useState<string>();
+  const [preview, setPreview] = useState<LudusaviBackupResponse>();
 
   useEffect(() => {
     if (backupsList.length > 0) {
@@ -181,20 +190,20 @@ const BackupsDropdown: FC<{ game: GameInfo; backups?: LudusaviBackupItem[]; onSe
   }, [backupsList]);
 
   useEffect(() => {
-    setDiff(undefined);
+    setPreview(undefined);
 
     if (selectedBackup) {
-      restorePreview(game.alias, selectedBackup).then((l) => setDiff(l));
+      restorePreview(game.alias, selectedBackup).then((r) => setPreview(r));
     }
   }, [selectedBackup, game.alias]);
 
   useEffect(() => {
-    if (diff) {
+    if (Object.keys(preview?.games ?? {}).length > 0) {
       onSelected(selectedBackup);
     } else {
       onSelected(undefined);
     }
-  }, [diff]); // Enable the button after diff load, not after selection.
+  }, [preview]); // Enable the button after preview load, not after selection.
 
   return (
     <>
@@ -205,7 +214,7 @@ const BackupsDropdown: FC<{ game: GameInfo; backups?: LudusaviBackupItem[]; onSe
           setSelectedBackup(q.data);
         }}
       />
-      <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "12em", overflow: "scroll", marginTop: "1em" }}>{diff}</div>
+      <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "12em", overflow: "scroll", marginTop: "1em" }}>{preview && formatPreview(preview)}</div>
     </>
   );
 };

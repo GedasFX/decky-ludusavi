@@ -9,23 +9,23 @@ export const backup = (gameName: string) =>
   asyncHandler<LudusaviBackupResponse>(() => call("backup_game", gameName), "backup_game_complete");
 export const restore = (gameName: string, backupId: string) =>
   asyncHandler<LudusaviBackupResponse>(
-    () => call("restore_game", gameName, backupId, false, true),
+    () => call("restore_game", gameName, backupId, false),
     "restore_game_complete"
   );
 export const restorePreview = (gameName: string, backupId: string) =>
-  asyncHandler<string>(() => call("restore_game", gameName, backupId, true, false), "restore_game_complete");
+  asyncHandler<LudusaviBackupResponse>(() => call("restore_game", gameName, backupId, true), "restore_game_complete");
 
 export const getGameBackups = (gameName: string) =>
   call<[string], LudusaviBackupListResponse>("get_game_backups", gameName);
 
 export const getGameCloudState = (gameName: string) =>
-  asyncHandler<string>(
-    () => call("sync_game_cloud_state", gameName, "download", true, false),
+  asyncHandler<LudusaviCloudResponse>(
+    () => call("sync_game_cloud_state", gameName, "download", true),
     "sync_game_cloud_state_complete"
   );
 export const syncGameCloudState = (gameName: string, direction: "upload" | "download") =>
-  asyncHandler<string>(
-    () => call("sync_game_cloud_state", gameName, direction, false, true),
+  asyncHandler<LudusaviCloudResponse>(
+    () => call("sync_game_cloud_state", gameName, direction, false),
     "sync_game_cloud_state_complete"
   );
 
@@ -40,7 +40,8 @@ export const getPluginLogs = () => call<[], string[]>("get_plugin_logs");
 
 export const getGameNameFromManifest = (appId: string) =>
   call<[string], GameNameFindResult>("get_game_name_by_appid_from_manifest", appId);
-export const getNormalizedGameName = (gameName: string) => call<[string], string>("get_normalized_game_name", gameName);
+export const getNormalizedGameName = (gameName: string) =>
+  call<[string], GameNameFindResult>("get_normalized_game_name", gameName);
 
 export const updateManifest = () =>
   asyncHandler<void>(() => call<[], void>("update_manifest"), "update_manifest_complete");

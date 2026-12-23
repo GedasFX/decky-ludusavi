@@ -19,6 +19,23 @@ interface LudusaviBackupResponse {
                     bytes: number;
                 };
             };
+            registry: {
+                [registryPath: string]: {
+                    change: "New" | "Same" | "Different" | "Removed";
+                };
+            };
+        };
+    };
+}
+
+interface LudusaviCloudResponse {
+    errors?: {
+        unknownGames?: string[];
+        pluginError?: string;
+    };
+    cloud?: {
+        [filePath: string]: {
+            change: "New" | "Same" | "Different" | "Removed";
         };
     };
 }

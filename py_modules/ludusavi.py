@@ -34,7 +34,6 @@ class Ludusavi:
         game_name: str,
         backup_id: str,
         preview: bool = False,
-        api_mode: bool = True,
     ):
         cmd = ["restore", "--backup", backup_id, game_name]
         if preview:
@@ -45,7 +44,6 @@ class Ludusavi:
         return await self._run_command(
             cmd,
             "restore_game_complete",
-            api_mode=api_mode,
         )
 
     async def sync_game_cloud_state_async(
@@ -53,7 +51,6 @@ class Ludusavi:
         game_name: str,
         direction: str = "download",
         preview: bool = False,
-        api_mode: bool = True,
     ):
         if not (direction == "upload" or direction == "download"):
             raise ValueError("Invalid direction. Use 'upload' or 'download'.")
@@ -67,7 +64,6 @@ class Ludusavi:
         return await self._run_command(
             cmd,
             "sync_game_cloud_state_complete",
-            api_mode=api_mode,
         )
 
     async def get_game_backups(self, game_name: str):
@@ -83,7 +79,6 @@ class Ludusavi:
     async def get_normalized_game_name(self, game_name: str):
         return await self._run_command(
             ["find", "--normalized", game_name],
-            api_mode=False,
         )
 
     async def get_game_name_by_app_id(self, app_id: str):
@@ -123,8 +118,7 @@ class Ludusavi:
             decky.logger.info(result_str)
 
             if api_mode:
-                json_end = result_str.rindex("}") + 1
-                result_str = json.loads(result_str[:json_end])
+                result_str = self._parse_api_output(result_str)
 
             if event:
                 await decky.emit(event, result_str)
@@ -136,6 +130,13 @@ class Ludusavi:
                 await decky.emit(event, {"errors": {"pluginError": str(e)}})
 
             raise
+
+    def _parse_api_output(self, output: str):
+        try:
+            return json.loads(output[: output.rindex("}") + 1])
+        except ValueError:
+            # Ludusavi reports some failures as plain text, even with --api.
+            raise Exception(output.strip())
 
     def _set_env(self):
         # Fix env for flatpak support.

@@ -48,34 +48,25 @@ class Plugin:
         decky.logger.debug("Executing: get_normalized_game_name('%s')", game_name)
         return await self.ludusavi.get_normalized_game_name(game_name)
 
-    async def restore_game(
-        self, game_name: str, backup_id: str, preview: bool, api_mode: bool
-    ):
+    async def restore_game(self, game_name: str, backup_id: str, preview: bool):
         decky.logger.debug(
-            "Executing: restore_game('%s', '%s', %b, %b)",
-            game_name,
-            backup_id,
-            preview,
-            api_mode,
+            "Executing: restore_game('%s', '%s', %s)", game_name, backup_id, preview
         )
         asyncio.create_task(
-            self.ludusavi.restore_game_async(game_name, backup_id, preview, api_mode)
+            self.ludusavi.restore_game_async(game_name, backup_id, preview)
         )
 
     async def sync_game_cloud_state(
-        self, game_name: str, direction: str, preview: bool, api_mode: bool
+        self, game_name: str, direction: str, preview: bool
     ):
         decky.logger.debug(
-            "Executing: sync_game_cloud_state('%s', '%s', %b, %b)",
+            "Executing: sync_game_cloud_state('%s', '%s', %s)",
             game_name,
             direction,
             preview,
-            api_mode,
         )
         asyncio.create_task(
-            self.ludusavi.sync_game_cloud_state_async(
-                game_name, direction, preview, api_mode
-            )
+            self.ludusavi.sync_game_cloud_state_async(game_name, direction, preview)
         )
 
     async def get_game_backups(self, game_name: str):
